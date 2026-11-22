@@ -219,6 +219,7 @@
   .addown{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:8px}
   .ao-col{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:800;font-size:20px;color:var(--burgundy);background:#fff;border:3px solid var(--teal);border-radius:20px;padding:8px 14px}
   .ao-col input{width:90px;height:52px;border:0;background:none;padding:0}
+  .excerpt{width:100%;height:100%;padding:12px;font-size:16px;line-height:1.3;text-align:left;background:#FFF3D1;color:var(--ink);overflow:hidden;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
 <body>
@@ -291,6 +292,10 @@
     <button id="tile-tools" class="tile mint">
       <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1B3B33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.500 6.500a4 4 0 005 5L20 12l-8 8a2.100 2.100 0 01-3-3l8-8z"/><path d="M5 5l4 4"/></svg>
       Tools
+    </button>
+    <button id="tile-notes" class="tile honey" style="grid-column:1 / -1;min-height:96px">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#2B1A1F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg>
+      Notes
     </button>
   </div>
 
@@ -379,6 +384,10 @@
   <button id="choose-tool" class="tile row mint">
     <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#1B3B33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.500 6.500a4 4 0 005 5L20 12l-8 8a2.100 2.100 0 01-3-3l8-8z"/><path d="M5 5l4 4"/></svg>
     <span class="t">A Tool<span class="hint">Something in your studio</span></span>
+  </button>
+  <button id="choose-note" class="tile row honey">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#2B1A1F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7"/></svg>
+    <span class="t">A Note<span class="hint">Something to remember</span></span>
   </button>
 </div>
 
@@ -472,15 +481,16 @@ const STARTER_TAGS = {
   combo: ["Favourite","Reliable","Surprising","Test again"],
   work:  ["Mug","Bowl","Plate","Vase","Planter","Gift","For sale","Experiment"],
   clay:  ["Favourite","Throws well","Handbuilding","Sculpting","Test again"],
-  tool:  ["Favourite","Borrowed","Needs replacing","Wheel","Handbuilding"]
+  tool:  ["Favourite","Borrowed","Needs replacing","Wheel","Handbuilding"],
+  note:  ["Idea","To do","Recipe","Supplier","Firing log","Remember"]
 };
 const COMMON_BRANDS = [
   {name:"Amaco", website:"https://www.amaco.com"}, {name:"Mayco", website:"https://www.maycocolors.com"},
   {name:"Spectrum", website:"https://www.spectrumglazes.com"}, {name:"Duncan", website:"https://www.duncanceramics.com"},
   {name:"Coyote", website:"https://www.coyoteclay.com"}, {name:"Laguna", website:"https://www.lagunaclay.com"}
 ];
-const PHOTO_KEYS = { glaze: ["jar","fired"], combo: ["combo"], work: ["main"], clay: ["main"], tool: ["main"] };
-const NOUN = { glaze: "glaze", combo: "combo", work: "piece", clay: "clay body", tool: "tool" };
+const PHOTO_KEYS = { glaze: ["jar","fired"], combo: ["combo"], work: ["main"], clay: ["main"], tool: ["main"], note: [] };
+const NOUN = { glaze: "glaze", combo: "combo", work: "piece", clay: "clay body", tool: "tool", note: "note" };
 const TOOL_TYPES = ["Carving","Brush","Rib","Sponge","Wire","Cutter","Stamp","Trimming","Measuring","Other"];
 const CLAY_TEXTURES = ["Smooth","Grogged","Speckled","Rough"];
 const isGL = (k) => k === "glaze" || k === "clay";
@@ -595,6 +605,8 @@ $("tile-combos").onclick = () => openList("combo");
 $("tile-pieces").onclick = () => openList("work");
 $("tile-clay").onclick   = () => openList("clay");
 $("tile-tools").onclick  = () => openList("tool");
+$("tile-notes").onclick  = () => openList("note");
+$("choose-note").onclick = () => startNew("note", "add");
 $("choose-tool").onclick = () => startNew("tool", "add");
 $("choose-clay").onclick = () => startNew("clay", "add");
 $("choose-glaze").onclick = () => startNew("glaze", "add");
@@ -608,7 +620,8 @@ let G = null, RESUME = null, brandFormOpen = false, pendingKind = "jar";
 
 function stepsOf(g){
   if(g.kind === "glaze") return ["photos","name","brand","cone","colour","firedcolour","texture","tags"];
-  if(g.kind === "combo") return ["comboglazes","photos","name","tags"];
+  if(g.kind === "combo") return ["photos","comboglazes","name","tags"];
+  if(g.kind === "note") return ["notebody","name","tags"];
   if(g.kind === "clay") return ["photos","name","brand","cone","colour","texture","tags"];
   if(g.kind === "tool") return ["photos","name","tooltype","location","tags"];
   return ["photos","name","status","worklinks", ...g.links.map((_, i) => "apply" + i), "clay","tags"];
@@ -655,6 +668,7 @@ function render(keepScroll){
   $("g-body").innerHTML = bodyFor(name);
   if(!keepScroll) window.scrollTo(0,0);
 }
+function autoTitle(t){ const first = (t || "").trim().split(/\n/)[0].trim(); return first.length > 40 ? first.slice(0, 40).trim() + "…" : (first || "Note"); }
 function nextLabel(name, isLast){
   if(G.editReturn) return "Done";
   if(isLast) return "Save " + NOUN[G.kind];
@@ -664,7 +678,7 @@ function hasValue(step){
   if(step.startsWith("apply")){ const l = G.links[Number(step.slice(5))]; return !!(l && (l.application || l.coats)); }
   return ({ photos: Object.values(G.photos).some(a => a.length), name: true, brand: !!G.brandId, cone: !!G.cone,
     colour: !!G.colour, firedcolour: !!G.firedColour, texture: G.textures.length > 0, tags: true,
-    comboglazes: true, status: true, worklinks: G.links.length > 0, clay: !!G.clayId, tooltype: !!G.toolType, location: !!G.location })[step];
+    comboglazes: true, status: true, worklinks: G.links.length > 0, clay: !!G.clayId, tooltype: !!G.toolType, location: !!G.location, notebody: !!G.notes.trim() })[step];
 }
 const title = (t, sub) => `<h2 class="g-title">${t}</h2>${sub ? `<p class="g-sub">${sub}</p>` : ""}`;
 const clearBtn = (key) => G[key] ? `<button class="chip dashed" data-act="clearsel" data-key="${key}" style="min-height:60px;align-self:center">Clear my choice</button>` : "";
@@ -715,6 +729,8 @@ const BODIES = {
     if(G.kind === "combo" && !G.name.trim() && !G.nameEdited && G.cglazes.length){
       G.name = G.cglazes.map(id => (byId(id) || {}).name).filter(Boolean).join(" + ");
     }
+    if(G.kind === "note") return `${title("Give it a title?", "Optional. We'll use the first few words if you skip.")}
+      <input id="g-name" class="txt" type="text" autocomplete="off" autocapitalize="sentences" placeholder="e.g. Firing schedule" value="${esc(G.name)}">`;
     const ph = { glaze: "e.g. Celadon Blue", combo: "e.g. Blue over honey", work: "e.g. Tall mug", clay: "e.g. B-Mix white", tool: "e.g. Yellow rib" }[G.kind];
     return `${title(G.kind === "work" ? "What's it called?" : "What's it called?")}
       <input id="g-name" class="txt" type="text" autocomplete="off" autocapitalize="words" placeholder="${ph}" value="${esc(G.name)}">`;
@@ -765,6 +781,9 @@ const BODIES = {
     ${items("combo").length ? `<h4 class="subhead">Combos</h4>${pickGrid(items("combo"), pickOrder())}` : ""}
     ${items("glaze").length ? `<h4 class="subhead">Glazes</h4>${pickGrid(items("glaze"), pickOrder())}` : ""}`,
 
+  notebody: () => `${title("What do you want to remember?")}
+    <textarea id="g-notebody" class="txt" style="min-height:240px" placeholder="Type your note here">${esc(G.notes)}</textarea>`,
+
   tooltype: () => `${title("What kind of tool?")}
     <div class="chips">${toolTypeOptions().map(t => `<button class="chip ${G.toolType === t ? "on" : ""}" data-act="pick" data-key="toolType" data-val="${esc(t)}">${esc(t)}</button>`).join("")}</div>
     ${addOwnHTML("tooltype", "e.g. Scraper")}${clearBtn("toolType")}`,
@@ -786,11 +805,11 @@ const BODIES = {
   tags: () => {
     const kt = knownTags(G.kind), starters = STARTER_TAGS[G.kind];
     const all = [...kt, ...starters.filter(t => !kt.includes(t)), ...G.tags.filter(t => !kt.includes(t) && !starters.includes(t))];
-    return `${title("Tags & notes", "Tap tags to add them, or make up your own.")}
+    return `${title(G.kind === "note" ? "Tags" : "Tags & notes", "Tap tags to add them, or make up your own.")}
       <div class="chips">${all.map(t => `<button class="chip ${G.tags.includes(t) ? "on" : ""}" data-act="multi" data-key="tags" data-val="${esc(t)}">${esc(t)}</button>`).join("")}</div>
       <div style="display:flex;gap:10px;width:100%"><input id="g-tag" class="txt" type="text" placeholder="New tag" style="flex:1">
       <button class="chip on" data-act="addtag" style="min-height:68px">Add</button></div>
-      <textarea id="g-note" class="txt" placeholder="Anything to remember? (optional)">${esc(G.notes)}</textarea>`;
+      ${G.kind === "note" ? "" : `<textarea id="g-note" class="txt" placeholder="Anything to remember? (optional)">${esc(G.notes)}</textarea>`}`;
   },
 
   editmenu: () => {
@@ -800,12 +819,13 @@ const BODIES = {
     const T = ["tags", "Tags & notes", G.tags.length ? G.tags.join(", ") : (G.notes ? "Notes" : "")];
     let rows;
     const clayName = (byId(G.clayId) || {}).name || "";
-    if(G.kind === "tool") rows = [P, ["name","Name",G.name], ["tooltype","Kind",G.toolType || ""], ["location","Kept in",G.location], T];
+    if(G.kind === "note") rows = [["notebody","Note",G.notes.trim().slice(0, 40)], ["name","Title",G.name], ["tags","Tags",G.tags.join(", ")]];
+    else if(G.kind === "tool") rows = [P, ["name","Name",G.name], ["tooltype","Kind",G.toolType || ""], ["location","Kept in",G.location], T];
     else if(G.kind === "clay") rows = [P, ["name","Name",G.name], ["brand","Brand",brand ? brand.name : ""], ["cone","Firing",coneLabel(G.cone)],
       ["colour","Colour after firing",G.colour], ["texture","Texture",G.textures.join(", ")], T];
     else if(G.kind === "glaze") rows = [P, ["name","Name",G.name], ["brand","Brand",brand ? brand.name : ""], ["cone","Firing",coneLabel(G.cone)],
       ["colour","Colour in the jar",G.colour], ["firedcolour","Colour after firing",G.firedColour], ["texture","Texture",G.textures.join(", ")], T];
-    else if(G.kind === "combo") rows = [["comboglazes","Glazes",G.cglazes.map(id => (byId(id) || {}).name).filter(Boolean).join(" + ")], P, ["name","Name",G.name], T];
+    else if(G.kind === "combo") rows = [P, ["comboglazes","Glazes",G.cglazes.map(id => (byId(id) || {}).name).filter(Boolean).join(" + ")], ["name","Name",G.name], T];
     else rows = [P, ["name","Name",G.name], ["status","Status",G.status === "complete" ? "Finished" : "In progress"],
       ["worklinks","Glazes & combos used",G.links.map(l => (byId(l.id) || {}).name).filter(Boolean).join(", ")],
       ...G.links.map((l, i) => ["apply" + i, "How: " + ((byId(l.id) || {}).name || "?"), applySummary(l)]),
@@ -847,7 +867,11 @@ function bodyFor(name){ return name.startsWith("apply") ? applyBody(Number(name.
 function goStep(delta){ G.step += delta; brandFormOpen = false; saveDraft(); render(); }
 function next(){
   const steps = stepsOf(G), step = steps[G.step];
-  if(step === "name" && !G.name.trim()){ toast("Please type a name first"); return; }
+  if(step === "notebody"){
+    if(!G.notes.trim()){ toast("Please write something first"); return; }
+    if(!G.nameEdited || !G.name.trim()) G.name = autoTitle(G.notes);
+  }
+  if(step === "name" && !G.name.trim()){ if(G.kind === "note") G.name = autoTitle(G.notes); else { toast("Please type a name first"); return; } }
   if(step === "comboglazes" && G.cglazes.length < 2){ toast("Please pick at least two glazes"); return; }
   if(G.editReturn){ G.editReturn = false; G.step = "editmenu"; render(); return; }
   if(G.step === steps.length - 1){ saveNew(); return; }
@@ -962,7 +986,7 @@ function refreshPickBadges(){
 $("g-body").addEventListener("input", (e) => {
   const id = e.target.id;
   if(id === "g-name"){ G.name = e.target.value; G.nameEdited = true; $("g-savenow").hidden = !G.name.trim() || G.editing; }
-  else if(id === "g-note") G.notes = e.target.value;
+  else if(id === "g-note" || id === "g-notebody") G.notes = e.target.value;
   else if(id === "pick-q"){
     const q = e.target.value.trim().toLowerCase();
     document.querySelectorAll("#g-body .pickcard").forEach(c => c.style.display = (!q || c.dataset.name.includes(q)) ? "" : "none");
@@ -1038,6 +1062,8 @@ function rowFor(g){
       colour_hex: hx(g.colour), fired_colour_hex: g.kind === "glaze" ? hx(g.firedColour) : null };
     Object.keys(d).forEach(k => d[k] == null && delete d[k]);
     Object.assign(row, { brand_id: g.brandId, colour: g.colour, texture: g.textures.length ? g.textures.join(", ") : null, details: d });
+  } else if(g.kind === "note"){
+    row.details = { ...g.detailsBase };
   } else if(g.kind === "tool"){
     const d = { ...g.detailsBase, type: g.toolType, location: g.location || null };
     Object.keys(d).forEach(k => d[k] == null && delete d[k]);
@@ -1073,6 +1099,7 @@ async function writeRelations(g){
   }
 }
 async function saveNew(){
+  if(G.kind === "note" && !G.name.trim()) G.name = autoTitle(G.notes);
   if(!G.name.trim()){ toast("Please type a name first"); return; }
   overlay("Saving…");
   try {
@@ -1094,6 +1121,7 @@ async function saveNew(){
   }
 }
 async function saveEdit(){
+  if(G.kind === "note" && !G.name.trim()) G.name = autoTitle(G.notes);
   if(!G.name.trim()){ toast("Please type a name first"); return; }
   overlay("Saving…");
   try {
@@ -1122,7 +1150,7 @@ let LIST = { kind: "glaze", preset: null }, LF = { q: "", open: false, sel: {} }
 function listTitle(){
   if(LIST.kind === "glaze") return "My Glazes";
   if(LIST.kind === "combo") return "Glaze Combos";
-  return LIST.kind === "clay" ? "Clay Bodies" : LIST.kind === "tool" ? "Tools" : "Pieces";
+  return LIST.kind === "clay" ? "Clay Bodies" : LIST.kind === "tool" ? "Tools" : LIST.kind === "note" ? "Notes" : "Pieces";
 }
 async function openList(kind, preset){
   LIST = { kind, preset: preset || null }; LF = { q: "", open: false, sel: { ...(preset || {}) } };
@@ -1193,6 +1221,8 @@ function cardHTML(it){
   } else {
     sub = esc(linksOf(it.id).map(l => (byId(l.linked_id) || {}).name).filter(Boolean).join(", "));
   }
+  if(it.category === "note") return `<button class="gcard" data-id="${it.id}"><div class="ph"><div class="excerpt">${esc((it.notes || "").slice(0, 160))}</div></div>
+    <div class="meta"><div class="nm">${esc(it.name)}</div><div class="sb">${esc((it.tags || []).join(", "))}</div></div></button>`;
   return `<button class="gcard" data-id="${it.id}"><div class="ph">${img ? `<img src="${img}" alt="" loading="lazy">` : "No photo"}</div>
     <div class="meta"><div class="nm">${esc(it.name)}</div><div class="sb">${sub}</div></div></button>`;
 }
@@ -1200,13 +1230,13 @@ function renderList(){
   const all = items(LIST.kind), shown = all.filter(matches), n = activeFilters();
   const base = all.length;
   if(LIST.kind === "work") $("ls-quick").innerHTML = [["", "All"], ["in_progress", "In progress"], ["complete", "Finished"]].map(([v, t]) => `<button class="chip ${(LF.sel.status || "") === v ? "on" : ""}" style="flex:1" data-f="status" data-v="${v}">${t}</button>`).join("");
-  const PL = { glaze: "glazes", combo: "combos", work: "pieces", clay: "clay bodies", tool: "tools" };
+  const PL = { glaze: "glazes", combo: "combos", work: "pieces", clay: "clay bodies", tool: "tools", note: "notes" };
   $("ls-count").textContent = shown.length === base ? base + " " + (base === 1 ? NOUN[LIST.kind] : PL[LIST.kind]) : shown.length + " of " + base;
   $("ls-filter-btn").textContent = n ? `Filters (${n})` : "Filters";
   $("ls-filter-btn").classList.toggle("on", LF.open);
   $("ls-clear").hidden = !n;
   $("ls-panel").hidden = !LF.open; if(LF.open) $("ls-panel").innerHTML = panelHTML();
-  const none = { glaze: "No glazes yet.", combo: "No combos yet.", work: "No pieces yet.", clay: "No clay bodies yet.", tool: "No tools yet." }[LIST.kind];
+  const none = { glaze: "No glazes yet.", combo: "No combos yet.", work: "No pieces yet.", clay: "No clay bodies yet.", tool: "No tools yet.", note: "No notes yet." }[LIST.kind];
   $("ls-grid").innerHTML = shown.length ? shown.map(cardHTML).join("") : `<div class="empty">${base ? "Nothing matches those filters." : none + " Tap the pink button above to add one!"}</div>`;
 }
 $("screen-list").addEventListener("click", (e) => {
@@ -1248,7 +1278,7 @@ function detailHTML(it){
   const d = it.details || {}, b = BRANDS.find(x => x.id === it.brand_id);
   const ps = photosOf(it).map(p => ({ kind: p.kind, url: photoUrl(p.path) }));
   const first = (() => { for(const k of ["fired","combo","main","jar"]){ const p = ps.find(x => x.kind === k); if(p) return p; } return ps[0]; })();
-  const hero = first ? `<img id="d-hero" class="d-hero" src="${first.url}" alt="${esc(it.name)}">` : `<div class="d-hero ph">No photo yet</div>`;
+  const hero = it.category === "note" ? "" : first ? `<img id="d-hero" class="d-hero" src="${first.url}" alt="${esc(it.name)}">` : `<div class="d-hero ph">No photo yet</div>`;
   const thumbs = ps.length > 1 ? `<div class="d-thumbs">${ps.map(p => `<button data-act="hero" data-url="${p.url}" aria-label="Show photo"><img src="${p.url}" alt=""></button>`).join("")}</div>` : "";
   const dot = (n) => n ? `<span class="mini" style="background:${colourHex(n)}"></span>${esc(n)}` : "";
   const row = (k, v) => v ? `<div class="fact"><span class="k">${k}</span><span class="v">${v}</span></div>` : "";
@@ -1261,6 +1291,8 @@ function detailHTML(it){
     mid = `${b ? `<a class="linkrow" href="${esc(brandLink(b))}" target="_blank" rel="noopener">Visit ${esc(b.name)}'s website ›</a>` : ""}
       <div class="facts">${row("Brand", b ? esc(b.name) : "") + row("Firing", esc(coneLabel(d.cone))) + (it.category === "clay" ? row("Colour", dot(it.colour)) : row("In the jar", dot(it.colour)) + row("After firing", dot(d.fired_colour))) + row("Texture", esc(it.texture || ""))}</div>
       ${usedBlock}${tags}${notes}`;
+  } else if(it.category === "note"){
+    mid = `${tags}<div class="notes-card" style="font-size:22px">${esc(it.notes || "")}</div>`;
   } else if(it.category === "tool"){
     mid = `<div class="facts">${row("Kind", esc(d.type || "")) + row("Kept in", esc(d.location || ""))}</div>${tags}${notes}`;
   } else if(it.category === "combo"){
@@ -1341,7 +1373,7 @@ async function deleteItem(id){
 /* =====================================================================
    SEARCH EVERYTHING
    ===================================================================== */
-const KIND_ORDER = [["work","Pieces"],["glaze","Glazes"],["combo","Glaze Combos"],["clay","Clay Bodies"],["tool","Tools"]];
+const KIND_ORDER = [["work","Pieces"],["glaze","Glazes"],["combo","Glaze Combos"],["clay","Clay Bodies"],["tool","Tools"],["note","Notes"]];
 function searchText(it){
   const d = it.details || {}, b = BRANDS.find(x => x.id === it.brand_id);
   const rel = it.category === "work" ? linksOf(it.id).map(l => (byId(l.linked_id) || {}).name).concat([(byId(clayOf(it.id)) || {}).name])
@@ -1378,7 +1410,7 @@ async function downloadBackup(){
     await Promise.all([loadAll(), loadBrands()]);
     const cell = (v) => { const s = String(v == null ? "" : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const head = ["Type","Name","Brand","Firing","Colour (jar / clay)","Colour after firing","Texture","Kind of tool","Kept in","Status","Made with / layers","Clay","Tags","Notes","Photo links","Added"];
-    const typeName = { work: "Piece", glaze: "Glaze", combo: "Glaze combo", clay: "Clay body", tool: "Tool" };
+    const typeName = { work: "Piece", glaze: "Glaze", combo: "Glaze combo", clay: "Clay body", tool: "Tool", note: "Note" };
     const rows = [];
     KIND_ORDER.forEach(([k]) => items(k).slice().reverse().forEach(it => {
       const d = it.details || {}, b = BRANDS.find(x => x.id === it.brand_id);
